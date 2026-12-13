@@ -103,6 +103,7 @@ class ReadingWidgetCards extends ChangeNotifier {
   final _cache = <String, ({String signature, Map<String, String> images})>{};
   Directory? _directory;
   Future<bool>? _hostReady;
+  bool _cleanedStale = false;
 
   Future<void> attach() => _loading ??= _load();
   Future<void> _load() async {
@@ -207,8 +208,33 @@ class ReadingWidgetCards extends ChangeNotifier {
     return next;
   }
 
+  Future<void> _removeStaleDirectories() async {
+    try {
+      final temp = await getTemporaryDirectory();
+      if (!await temp.exists()) return;
+      final current = _directory?.path;
+      await for (final entity in temp.list(followLinks: false)) {
+        if (entity is! Directory || entity.path == current) continue;
+        final segments = entity.uri.pathSegments.where(
+          (part) => part.isNotEmpty,
+        );
+        if (segments.isEmpty || !segments.last.startsWith('reading-cards-')) {
+          continue;
+        }
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
   Future<void> _publish() async {
     if (_disposed || !ReadingWidgetBridge.supported) return;
+    if (!_cleanedStale) {
+      _cleanedStale = true;
+      await _removeStaleDirectories();
+      if (_disposed) return;
+    }
     _hostReady ??= ReadingWidgetBridge.channel
         .invokeMethod<bool>('cardsSupported')
         .then((value) => value == true)
@@ -218,6 +244,10 @@ class ReadingWidgetCards extends ChangeNotifier {
     final base = ReadingWidgetController.forState(state).snapshot;
     final payload = <Map<String, Object?>>[];
     final oldFiles = <String>[];
+    final newFiles = <String>[];
+    final updatedCache =
+        <String, ({String signature, Map<String, String> images})>{};
+    var committed = false;
     try {
       _directory ??= await (await getTemporaryDirectory()).createTemp(
         'reading-cards-',
@@ -266,13 +296,14 @@ class ReadingWidgetCards extends ChangeNotifier {
               final key = '${size.name}_${brightness.name}';
               final path =
                   '${_directory!.path}/${card.id}_${DateTime.now().microsecondsSinceEpoch}_$key.png';
+              newFiles.add(path);
               await File(path).writeAsBytes(bytes);
               images[key] = path;
               if (_disposed) return;
             }
           }
           oldFiles.addAll(previous?.images.values ?? []);
-          _cache[card.id] = (signature: signature, images: images);
+          updatedCache[card.id] = (signature: signature, images: images);
         }
         payload.add({
           ...card.toJson(),
@@ -291,14 +322,18 @@ class ReadingWidgetCards extends ChangeNotifier {
       await ReadingWidgetBridge.channel.invokeMethod<void>('publishCards', {
         'cards': payload,
       });
-      for (final path in oldFiles) {
-        try {
-          await File(path).delete();
-        } catch (_) {}
-      }
+      _cache.addAll(updatedCache);
+      committed = true;
       error = null;
     } catch (_) {
       error = '桌面组件暂未更新，请重试';
+    } finally {
+      for (final path in committed ? oldFiles : newFiles) {
+        try {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
     }
     if (!_disposed) notifyListeners();
   }

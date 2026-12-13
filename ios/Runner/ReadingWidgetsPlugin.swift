@@ -13,9 +13,12 @@ final class ReadingWidgetsPlugin: NSObject, FlutterPlugin {
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
-    case "cardsSupported": result(true)
+    case "cardsSupported": result(ReadingWidgetStore.container != nil)
     case "completeConfiguration": result(nil) // WidgetKit owns the system configuration result.
     case "publishCards":
+      guard ReadingWidgetStore.container != nil else {
+        result(FlutterError(code: "WIDGET_GROUP_UNAVAILABLE", message: "桌面组件共享空间尚未启用", details: nil)); return
+      }
       do {
         guard let args = call.arguments as? [String: Any], let cards = args["cards"] else { throw CocoaError(.coderInvalidValue) }
         try ReadingCardStore.publish(cards)
