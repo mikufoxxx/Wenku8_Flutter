@@ -67,15 +67,13 @@ Map<Element, Map<String, String>> epubStyleProperties(
       };
   void apply(Element image, ast.DeclarationGroup group, int specificity) {
     for (final declaration in group.declarations.whereType<ast.Declaration>()) {
-      final name = declaration.property.toLowerCase();
+      final name = _propertyName(declaration);
       if (!supportedProperties.contains(name)) {
         continue;
       }
-      final expression = declaration.expression;
-      if (expression == null) continue;
-      final printer = ast.CssPrinter();
-      expression.visit(printer);
-      final value = printer.toString().trim().toLowerCase();
+      final printed = _printDeclarationValue(declaration);
+      if (printed.isEmpty) continue;
+      final value = printed.toLowerCase();
       if ((['width', 'height', 'max-width', 'max-height'].contains(name) &&
           value != 'auto' &&
           value != 'none' &&
@@ -141,7 +139,7 @@ Map<Element, Map<String, String>> epubStyleProperties(
     if (text == null || text.isEmpty) continue;
     for (final rule in _styleRules(text, supportedProperties)) {
       if (!rule.declarationGroup.declarations.whereType<ast.Declaration>().any(
-        (d) => supportedProperties.contains(d.property.toLowerCase()),
+        (d) => supportedProperties.contains(_propertyName(d)),
       )) {
         continue;
       }
@@ -162,17 +160,15 @@ Map<Element, Map<String, String>> epubStyleProperties(
                 _ => 0,
               },
         );
+        late final List<Element> matches;
         try {
-          for (final image
-              in document.querySelectorAll(query).where(values.containsKey)) {
-            apply(image, rule.declarationGroup, specificity);
-          }
-        } on FormatException {
-          /* An unsupported selector does not discard the chapter. */
-        } on UnimplementedError {
-          // html's selector evaluator throws this for valid CSS it cannot
-          // match, such as :hover, :target, :nth-of-type and ::marker.
-          // Keep processing the remaining selectors and declarations.
+          matches = document.querySelectorAll(query);
+        } catch (_) {
+          // html reparses selectors and cannot evaluate all valid pseudo-classes.
+          continue;
+        }
+        for (final image in matches.where(values.containsKey)) {
+          apply(image, rule.declarationGroup, specificity);
         }
       }
     }
@@ -190,59 +186,125 @@ Map<Element, Map<String, String>> epubStyleProperties(
   };
 }
 
-/// A malformed optional declaration must not make the complete book unreadable.
-/// csslib currently throws a TypeError for an empty hex color (`color: #;`).
-/// Recover only that stylesheet, keeping valid rules and supported declarations
-/// in their authored order instead of dropping all its layout information.
-Iterable<ast.RuleSet> _styleRules(String text, Set<String> supported) sync* {
-  List<ast.RuleSet>? parse(String source) {
-    try {
-      return css.parse(source).topLevels.whereType<ast.RuleSet>().toList();
-    } on TypeError {
-      return null;
-    } on FormatException {
-      return null;
-    }
+String _propertyName(ast.Declaration declaration) {
+  // csslib also represents @include and @extend as nameless declarations.
+  try {
+    return declaration.property.toLowerCase();
+  } catch (_) {
+    return '';
   }
+}
 
-  final whole = parse(text);
-  if (whole != null) {
-    yield* whole;
-    return;
+String _printDeclarationValue(ast.Declaration declaration) {
+  try {
+    final printer = ast.CssPrinter();
+    declaration.expression?.visit(printer);
+    return printer.toString().trim();
+  } catch (_) {
+    // A partially parsed expression may also fail during printing.
+    return '';
   }
-  var start = 0, open = -1;
+}
+
+/// A malformed optional declaration must not make the complete book unreadable.
+/// Strip empty declarations before csslib can index an empty expression list
+/// (e.g. `font-weight: ;`), and fall back to per-rule / per-declaration recovery
+/// while preserving valid authored layout rules.
+Iterable<ast.RuleSet> _styleRules(String text, Set<String> supported) =>
+    _parseSheet(text, supported).whereType<ast.RuleSet>();
+
+List<ast.TreeNode>? _tryParse(String text) {
+  try {
+    return css.parse(text).topLevels;
+  } catch (_) {
+    // csslib throws internal errors as well as syntax exceptions for bad CSS.
+    return null;
+  }
+}
+
+List<ast.TreeNode> _parseSheet(String source, Set<String> supported) {
+  final text = _withoutEmptyDeclarations(source);
+  return _tryParse(text) ?? _recoverRules(text, supported).toList();
+}
+
+// Match only an entire declaration between lexer boundaries. A comment must
+// stop at its first closing delimiter, even if more comments follow.
+const _trivia = r'(?:\s|/\*(?:[^*]|\*(?!/))*\*/)*';
+final _emptyDeclaration = RegExp(
+  '($_trivia)-?[a-z_][\\w-]*$_trivia:$_trivia(?:!${_trivia}important$_trivia)?',
+  caseSensitive: false,
+);
+
+/// csslib indexes an empty expression list for e.g. "font-weight: ;".
+/// Leave selectors, quoted text and function arguments byte-for-byte intact.
+String _withoutEmptyDeclarations(String text) {
+  StringBuffer? result;
+  var start = 0, copied = 0;
   for (final boundary in _cssBoundaries(text)) {
+    final end = boundary.offset;
+    if (boundary.character == '}' ||
+        boundary.character == ';' && boundary.depth > 0) {
+      final match = _emptyDeclaration.matchAsPrefix(text, start);
+      if (match != null && match.end == end) {
+        result ??= StringBuffer();
+        result.write(text.substring(copied, start + match[1]!.length));
+        copied = boundary.character == ';' ? end + 1 : end;
+      }
+    }
+    start = end + 1;
+  }
+  if (result == null) return text;
+  result.write(text.substring(copied));
+  return result.toString();
+}
+
+/// Retry only the damaged sheet, retaining authored cascade order.
+Iterable<ast.TreeNode> _recoverRules(
+  String text,
+  Set<String> supported, [
+  int depth = 0,
+]) sync* {
+  var start = 0, open = -1;
+  for (final boundary in _cssBoundaries(text).where((b) => b.depth == 0)) {
     if (boundary.character == '{') {
       open = boundary.offset;
     } else if (boundary.character == ';') {
+      yield* _tryParse(text.substring(start, boundary.offset + 1)) ?? const [];
       start = boundary.offset + 1;
     } else if (open >= start) {
       final end = boundary.offset;
-      final rule = parse(text.substring(start, end + 1));
+      final rule = _tryParse(text.substring(start, end + 1));
       if (rule != null) {
         yield* rule;
       } else {
         final selector = text.substring(start, open);
         final body = text.substring(open + 1, end);
-        var declarationStart = 0;
-        final ends = [
-          for (final part in _cssBoundaries(body))
-            if (part.character == ';') part.offset,
-          body.length,
-        ];
-        for (final declarationEnd in ends) {
-          final declaration = body.substring(declarationStart, declarationEnd);
-          declarationStart = declarationEnd + 1;
-          // Unsupported properties never affect the reader. Do not send their
-          // malformed values back through the parser while recovering a rule.
-          final property = declaration
-              .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
-              .split(':')
-              .first
-              .trim()
-              .toLowerCase();
-          if (supported.contains(property)) {
-            yield* parse('$selector{$declaration}') ?? const <ast.RuleSet>[];
+        if (depth < 4 && selector.trimLeft().startsWith('@')) {
+          yield* _recoverRules(body, supported, depth + 1);
+        } else {
+          var declarationStart = 0;
+          final ends = [
+            for (final part in _cssBoundaries(body))
+              if (part.character == ';' && part.depth == 0) part.offset,
+            body.length,
+          ];
+          for (final declarationEnd in ends) {
+            final declaration = body.substring(
+              declarationStart,
+              declarationEnd,
+            );
+            declarationStart = declarationEnd + 1;
+            // Unsupported properties never affect the reader. Do not send their
+            // malformed values back through the parser while recovering a rule.
+            final property = declaration
+                .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
+                .split(':')
+                .first
+                .trim()
+                .toLowerCase();
+            if (supported.contains(property)) {
+              yield* _tryParse('$selector{$declaration}') ?? const [];
+            }
           }
         }
       }
@@ -252,9 +314,11 @@ Iterable<ast.RuleSet> _styleRules(String text, Set<String> supported) sync* {
   }
 }
 
-/// Separators inside strings, comments, functions and nested blocks are data,
-/// not recovery boundaries (for example a data URL or quoted font name).
-Iterable<({int offset, String character})> _cssBoundaries(String text) sync* {
+/// Separators inside strings, comments and functions are data, not recovery
+/// boundaries (for example a data URL or quoted font name).
+Iterable<({int offset, String character, int depth})> _cssBoundaries(
+  String text,
+) sync* {
   var quote = 0, round = 0, square = 0, braces = 0;
   for (var i = 0; i < text.length; i++) {
     final code = text.codeUnitAt(i);
@@ -286,13 +350,13 @@ Iterable<({int offset, String character})> _cssBoundaries(String text) sync* {
     if (code == 93 && square > 0) square--;
     if (round != 0 || square != 0) continue;
     if (code == 123) {
-      if (braces == 0) yield (offset: i, character: '{');
+      yield (offset: i, character: '{', depth: braces);
       braces++;
     } else if (code == 125 && braces > 0) {
       braces--;
-      if (braces == 0) yield (offset: i, character: '}');
-    } else if (code == 59 && braces == 0) {
-      yield (offset: i, character: ';');
+      yield (offset: i, character: '}', depth: braces);
+    } else if (code == 59) {
+      yield (offset: i, character: ';', depth: braces);
     }
   }
 }

@@ -21,6 +21,30 @@ String _verticalCluster(String source) => switch (source) {
   _ => source,
 };
 
+// Box-drawing horizontal strokes (commonly produced when Japanese/Chinese TXT
+// novels are converted to EPUB as dashes) and multi-em / fullwidth dashes are
+// not in tategaki 0.6.4's rotation table; rotate them 90° like U+2014/U+2015.
+const _extraVerticalRotatedSymbols = {
+  '\u2500', // ─ Box Drawings Light Horizontal
+  '\u2501', // ━ Box Drawings Heavy Horizontal
+  '\u2550', // ═ Box Drawings Double Horizontal
+  '\u2E3A', // ⸺ Two-Em Dash
+  '\u2E3B', // ⸻ Three-Em Dash
+  '\uFF5E', // ～ Fullwidth Tilde
+};
+
+double _verticalRotation(
+  String display,
+  ReaderVerticalLatinOrientation latinOrientation,
+) {
+  if (_extraVerticalRotatedSymbols.contains(display)) return math.pi / 2;
+  return RotationRules.getRotationAngle(
+    display,
+    CharacterClassifier.classify(display),
+    latinOrientation == ReaderVerticalLatinOrientation.rotated,
+  );
+}
+
 class ReaderTextAnchor {
   const ReaderTextAnchor(this.paragraph, this.offset);
   final int paragraph, offset;
@@ -678,11 +702,7 @@ Future<ReaderPagination?> paginateReader({
             final emphasis = annotations?.emphasisAt(offsets[c]) ?? 0;
             final metric = glyphMetrics.putIfAbsent((cluster, emphasis), () {
               final display = _verticalCluster(cluster);
-              final rotation = RotationRules.getRotationAngle(
-                display,
-                CharacterClassifier.classify(display),
-                latinOrientation == ReaderVerticalLatinOrientation.rotated,
-              );
+              final rotation = _verticalRotation(display, latinOrientation);
               if (rotation == 0) {
                 return (
                   advance:

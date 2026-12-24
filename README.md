@@ -29,11 +29,21 @@ Voluntary support. All features remain free.
   <img src="https://img.shields.io/badge/Android-signed-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android · Signed release" />
   <img src="https://img.shields.io/badge/iOS-self--sign-555555?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="iOS · Self-signing required" />
   <img src="https://img.shields.io/badge/HarmonyOS-self--sign-3157D5?style=flat-square" alt="HarmonyOS · Self-signing required" />
-  <img src="https://img.shields.io/badge/Android_build-2277-65756E?style=flat-square" alt="Android build 2277" />
+  <img src="https://img.shields.io/badge/Android_build-2278-65756E?style=flat-square" alt="Android build 2278" />
   <a href="assets/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square&amp;logo=gnu&amp;logoColor=white" alt="GPL 3.0" /></a>
 </p>
 
 Milky glass, editorial typography, and a three-dimensional bookshelf. Discover a book, organize your local library, then settle into offline reading or text-to-speech.
+
+> [!TIP]
+> **Explore the author's new project · [Orbis](https://orbis.4-ox.com/)**
+>
+> Built from the same milky-glass craft and tactile 3D interaction, Orbis is a next-generation personal **books, comics, cinema, and music** space for Android and iOS:
+> - **Major performance & efficiency upgrades:** Reworked rendering pipeline and dynamic 120Hz scheduling deliver snappier navigation, smoother large-library scrolling, and dramatically lower memory, storage, and power usage.
+> - **Stronger local library & typography customization:** Custom header/footer templates, custom highlight rules, EPUB publisher-style priority, batch bookmark cleanup, tablet layouts, and more reliable local imports and listening.
+> - **Custom sources & open connectors:** Extensible custom source and open connector ecosystem, addressing many of the deeper issues and long-standing requests raised here.
+>
+> **[Download Latest Orbis →](https://github.com/Hi-Orbis/orbis-releases/releases/latest)** · [Watch Demo Video (Bilibili)](https://www.bilibili.com/video/BV1Z6SxzyEtm/) · [Orbis Website](https://orbis.4-ox.com/) · [Connector SDK & Docs](https://hi-orbis.github.io/orbis-connector-starter/)
 
 > [!IMPORTANT]
 > **This is a third-party reading client for reading and managing local books. It does not operate an online library, publish novels, or bundle novel files. Online content and availability are determined by Wenku8; the app does not provide online access to books withdrawn for copyright reasons.**

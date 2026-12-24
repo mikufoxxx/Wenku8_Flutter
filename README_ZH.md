@@ -29,11 +29,21 @@
   <img src="https://img.shields.io/badge/Android-signed-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android · 正式签名" />
   <img src="https://img.shields.io/badge/iOS-self--sign-555555?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="iOS · 自行签名" />
   <img src="https://img.shields.io/badge/HarmonyOS-self--sign-3157D5?style=flat-square" alt="HarmonyOS · 自行签名" />
-  <img src="https://img.shields.io/badge/Android_build-2277-65756E?style=flat-square" alt="Android build 2277" />
+  <img src="https://img.shields.io/badge/Android_build-2278-65756E?style=flat-square" alt="Android build 2278" />
   <a href="assets/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square&amp;logo=gnu&amp;logoColor=white" alt="GPL 3.0" /></a>
 </p>
 
 奶白玻璃、档案式排版与立体书架。从发现一本书，到整理本地书库、离线阅读和听书，让每一次打开都回到故事本身。
+
+> [!TIP]
+> **探索作者的全新作品 · [Orbis](https://orbis.4-ox.com/)**
+>
+> 延续同款奶白玻璃美学与立体交互，定位为面向 Android / iOS 的一站式个人 **书 / 漫 / 影 / 音** 空间，在此前架构基础上实现了全面升级：
+> - **全面性能与流畅度优化**：重构渲染管线与 120Hz 动态高刷调度，页面切换更跟手、大书库加载与滑动更流畅，显著降低长时间阅读的内存、存储与功耗开销。
+> - **更强的本地功能与深度自定义**：支持自定义页眉页脚模板、自定义高亮规则、EPUB 原书样式优先、书签批量清理、平板横竖屏适配，以及更稳定的本地导入与听书体验。
+> - **自定义书源与开放连接器**：支持自由接入自定义书源与开放连接器生态，此前反馈中的诸多深度问题与高频需求均已在新项目中得到完整解决。
+>
+> **[直接下载 Orbis 最新版 →](https://github.com/Hi-Orbis/orbis-releases/releases/latest)** · [观看实机演示（Bilibili）](https://www.bilibili.com/video/BV1Z6SxzyEtm/) · [访问 Orbis 官网](https://orbis.4-ox.com/) · [自定义源与开放连接器文档](https://hi-orbis.github.io/orbis-connector-starter/)
 
 > [!IMPORTANT]
 > **本项目仅为第三方阅读客户端，提供阅读界面与本地书籍管理，不运营在线书库、不自行发布小说资源，安装包不附带小说文件。在线内容及可读状态一切以 Wenku8 为准；不提供因版权限制而停止开放的在线书籍阅读。**
