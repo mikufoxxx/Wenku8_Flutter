@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- audio_service resolves this custom icon by its string name, not by R.drawable.
-     Preserve this resource in optimized release builds without retaining all drawables. -->
+<!-- audio_service resolves the notification and transport icons by string name, not by R.drawable.
+     Preserve these resources in optimized release builds without retaining all drawables. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_listening_notification" />
+    tools:keep="@drawable/ic_listening_notification,@drawable/audio_service_*" />
